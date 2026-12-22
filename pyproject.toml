@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voice-cli"
+version = "0.1.0"
+description = "Make voices, and make speech for video with a timeline of where each sentence falls."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+voice = "voice_cli.cli:main"
+
+[tool.setuptools]
+packages = ["voice_cli"]
