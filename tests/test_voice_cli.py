@@ -194,7 +194,30 @@ class CommandLine(WithService):
         self.addCleanup(os.chdir, cwd)
         code, _, err = self.run_cli("voices")
         self.assertEqual(code, 1)
-        self.assertIn("VOICE_KEY", err)
+        self.assertIn("voice login", err)
+
+    def test_login_checks_the_key_then_keeps_it_for_this_user_alone(self):
+        os.environ.pop("VOICE_KEY")
+        os.environ["XDG_CONFIG_HOME"] = str(self.dir / "config")
+        self.addCleanup(os.environ.pop, "XDG_CONFIG_HOME", None)
+        cwd = os.getcwd()
+        os.chdir(self.dir)
+        self.addCleanup(os.chdir, cwd)
+        saved = self.dir / "config" / "voice" / "key"
+
+        code, _, err = self.run_cli("login", "--key", "wrong")
+        self.assertEqual(code, 1)
+        self.assertIn("wasn't accepted", err)
+        self.assertFalse(saved.exists())
+
+        code, out, _ = self.run_cli("login", "--key", f"  {KEY}\n")
+        self.assertEqual(code, 0)
+        self.assertNotIn(KEY, out)
+        self.assertEqual(saved.read_text(), KEY + "\n")
+        self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
+        code, out, _ = self.run_cli("voices")
+        self.assertEqual(code, 0)
+        self.assertIn("film-narrator", out)
 
 
 if __name__ == "__main__":

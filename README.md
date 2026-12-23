@@ -1,26 +1,38 @@
 # voice-cli
 
-Make voices, and make speech for video, from the command line. It talks to our voice service
-(`gpu.makemoredigital.com`, code in `agents/tools/voice-server`). Python 3.9+, no dependencies.
+Make voices, and make speech for video, from the command line. Python 3.9+, no dependencies.
 
 The point for video: **the voice leads the edit.** You get the recording and a timeline of where
 every sentence starts and ends, so pictures are cut to the voice rather than the voice squeezed
 into the cut.
 
-## Set up in a project
+It's the client for Make More Digital's voice service, so it needs a key from us. It won't work
+without one.
+
+## Install
 
 ```bash
-pip install /path/to/voice-cli          # or: uv tool install /path/to/voice-cli, or copy voice_cli/ in
-export VOICE_KEY=...                    # the project's own key (below)
-voice voices
+pip install git+https://github.com/makemore/voice-cli.git
+voice login                             # paste the key you were given; it's checked and saved
+voice voices                            # the voices you can use
 ```
 
-The key is looked for in `VOICE_KEY`, then a `VOICE_KEY=` line in a `.env` here or in a folder above,
-then `~/.config/voice/key`. Never commit it. `VOICE_URL` points at another server if there is one.
+- No pip to hand, or you want it kept apart from your project: `pipx install git+https://github.com/makemore/voice-cli.git`
+  or `uv tool install git+https://github.com/makemore/voice-cli.git`.
+- A newer version: add `--upgrade` to the pip line (`pipx upgrade voice-cli`, `uv tool upgrade voice-cli`).
+- In a project's requirements: `voice-cli @ git+https://github.com/makemore/voice-cli.git@v0.2.0`.
+- If `voice` isn't found afterwards, `python3 -m voice_cli` is the same thing.
 
-**Each project has its own key** with only the scopes it needs: `speech,voices` to make speech,
-plus `design` and `clone` to make voices. Adding one is two minutes on the box: voice-server
-README, "Adding an app".
+### Your key
+
+`voice login` keeps the key in `~/.config/voice/key`, readable by you alone. For a server, CI or a
+shared project, set it instead: `VOICE_KEY` in the environment, or a `VOICE_KEY=` line in a `.env`
+in the project folder or one above it. Those win over the saved one. Never commit a key; if one
+gets out, tell us and we'll replace it.
+
+A key allows some things and not others: making speech and listing voices, and, if yours has them,
+designing voices and cloning from a recording. If a command says the key isn't allowed to, ask for
+that to be added.
 
 ## A. Make a voice
 
@@ -43,9 +55,9 @@ voice clone myfilm-guy --audio guy.m4a \
 - `--text` must be what is actually said. Leave it out and the server transcribes it and tells you
   what it heard, but wrong words make a worse voice.
 - `--consent` is required and is stored with the voice. **Only clone someone who has agreed.**
-- Names are shared by every project on the server and can't be reused, so start with your project's
-  name. A name starting `flisk-` shows up for every Flisk user: don't use that prefix by accident.
-- There's no delete here. To remove a voice: the `/clone/` page, or `voice_tool delete` on the box.
+- Names are shared by everyone on the service and can't be reused, so start with your project's
+  name (`myfilm-`).
+- There's no delete here. To have a voice removed, ask us.
 
 ## B. Speech for video
 
@@ -128,8 +140,10 @@ for s in timeline["sentences"]:
   different delivery.
 - **MP3 or other formats.** It writes 16-bit mono WAV; convert with ffmpeg if needed.
 
-## Tests
+## Working on it
 
 ```bash
+git clone https://github.com/makemore/voice-cli.git && cd voice-cli
+pip install -e .
 python3 -m unittest tests.test_voice_cli      # against a stand-in service: no network, no GPU
 ```

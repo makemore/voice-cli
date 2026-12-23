@@ -1,6 +1,6 @@
 """The voice service, over HTTPS: speech, the voice library, new voices. Standard library only.
 
-    VOICE_KEY   your app's key (or a line VOICE_KEY=... in a .env here or above, or ~/.config/voice/key)
+    VOICE_KEY   your key (or a line VOICE_KEY=... in a .env here or above, or what `voice login` saved)
     VOICE_URL   the service (default https://gpu.makemoredigital.com)
 """
 
@@ -46,11 +46,33 @@ def find_key() -> str | None:
     key = os.environ.get("VOICE_KEY") or _from_dotenv("VOICE_KEY")
     if key:
         return key.strip()
-    f = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "voice" / "key"
     try:
-        return f.read_text(encoding="utf-8").strip() or None
+        return key_file().read_text(encoding="utf-8").strip() or None
     except OSError:
         return None
+
+
+def key_file() -> Path:
+    """Where `voice login` keeps the key: ~/.config/voice/key."""
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "voice" / "key"
+
+
+def save_key(key: str) -> Path:
+    """Keep the key for this user, readable by them alone."""
+    f = key_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        f.parent.chmod(0o700)
+    except OSError:
+        pass
+    fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        out.write(key.strip() + "\n")
+    try:
+        f.chmod(0o600)
+    except OSError:
+        pass
+    return f
 
 
 class Client:
@@ -59,7 +81,7 @@ class Client:
         self.url = (url or os.environ.get("VOICE_URL") or _from_dotenv("VOICE_URL") or DEFAULT_URL).rstrip("/")
         self.timeout, self.retries = timeout, retries
         if not self.key:
-            raise VoiceError("no key: set VOICE_KEY (or put it in ~/.config/voice/key)")
+            raise VoiceError("no key yet: run `voice login` and paste the key you were given (or set VOICE_KEY)")
 
     def _call(self, method: str, path: str, body: dict | None = None) -> tuple[bytes, str]:
         data = json.dumps(body).encode() if body is not None else None

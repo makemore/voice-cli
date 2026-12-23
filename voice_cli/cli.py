@@ -1,5 +1,6 @@
 """voice: make voices, and make speech for video.
 
+    voice login                                         save the key you were given (once)
     voice voices                                        the voices there are
     voice design NAME --describe "warm Yorkshire man, sixties, unhurried"
     voice clone NAME --audio guy.m4a --text "exactly what he says" --consent "Guy's own voice; he agreed 22 Dec"
@@ -14,13 +15,14 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import sys
 from pathlib import Path
 
 from . import __version__
 from .build import Speaker, narrate, read_clips, subtitles, write_wav
-from .client import SAMPLE_RATES, Client, VoiceError
+from .client import SAMPLE_RATES, Client, VoiceError, save_key
 
 
 def _say_options(p: argparse.ArgumentParser) -> None:
@@ -46,6 +48,22 @@ def _speaker(args, client: Client) -> Speaker:
 
 def _write_json(path: Path, data) -> None:
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def cmd_login(args) -> int:
+    key = args.key or (getpass.getpass("Paste your key (it won't show): ") if sys.stdin.isatty() else sys.stdin.readline())
+    key = key.strip()
+    if not key:
+        raise ValueError("no key given")
+    try:
+        found = Client(key=key, url=args.url, retries=1).voices()  # a wrong key is refused here, before it's saved
+    except VoiceError as e:
+        if e.status in (401, 403):
+            raise VoiceError("that key wasn't accepted, so it wasn't saved: check you pasted all of it", e.status) from None
+        raise
+    where = save_key(key)
+    print(f"The key works ({len(found['voices'])} voices there) and is saved in {where}. Try: voice voices")
+    return 0
 
 
 def cmd_voices(args, client: Client) -> int:
@@ -134,6 +152,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--url", help="the voice service (default: VOICE_URL, or https://gpu.makemoredigital.com)")
     sub = p.add_subparsers(dest="cmd", required=True, metavar="command")
 
+    s = sub.add_parser("login", help="save your key on this computer (once)",
+                       description="Checks the key with the service and saves it for you alone (~/.config/voice/key). "
+                                   "Asks for it if --key isn't given; or pipe it in.")
+    s.add_argument("--key", help="the key (leave out to be asked, so it stays out of your shell history)")
+    s.set_defaults(run=cmd_login, login=True)
+
     s = sub.add_parser("voices", help="list the voices")
     s.add_argument("--json", action="store_true")
     s.set_defaults(run=cmd_voices)
@@ -185,6 +209,8 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
+        if getattr(args, "login", False):
+            return args.run(args)
         return args.run(args, Client(url=args.url))
     except VoiceError as e:
         print(f"voice: {e}", file=sys.stderr)

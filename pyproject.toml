@@ -4,11 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "voice-cli"
-version = "0.1.0"
+version = "0.2.0"
 description = "Make voices, and make speech for video with a timeline of where each sentence falls."
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = []
+keywords = ["text-to-speech", "voice", "narration", "video", "subtitles"]
+classifiers = [
+    "Environment :: Console",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Topic :: Multimedia :: Video",
+]
+
+[project.urls]
+Homepage = "https://github.com/makemore/voice-cli"
+Issues = "https://github.com/makemore/voice-cli/issues"
 
 [project.scripts]
 voice = "voice_cli.cli:main"
